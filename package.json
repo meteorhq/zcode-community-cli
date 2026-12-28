@@ -1,6 +1,6 @@
 {
   "name": "zcode-community-cli",
-  "version": "0.18.0",
+  "version": "0.18.0-1",
   "description": "Community npm packaging of the open-source ZCode CLI — the official agent runtime and TUI, built from source and published as an installable global CLI.",
   "type": "module",
   "license": "Apache-2.0",
@@ -30,6 +30,7 @@
   "dependencies": {
     "@mbears/opentui-core": "0.2.15",
     "@mbears/opentui-react": "0.2.15",
+    "@napi-rs/keyring": "2.1.2",
     "koffi": "2.15.6",
     "playwright-core": "1.59.1",
     "react": "19.2.5",
