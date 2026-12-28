@@ -11,6 +11,9 @@
  *     notices and the vendored dist/node_modules/@zcode/* files in the
  *     tarball (npm historically has special handling for node_modules
  *     paths; this guards against silently publishing a broken package).
+ *  4. Every module the bundle loads through dynamic `import()` at runtime
+ *     must resolve from dist/ the way the bundle resolves it (by walking up
+ *     to this package's node_modules).
  *
  * Requires `npm install` to have run in this repo first.
  */
@@ -67,6 +70,35 @@ await check("vendored @zcode/tui imports", async () => {
   const module = await import(pathToFileURL(tuiEntry).href);
   if (typeof module.runTui !== "function") {
     throw new Error(`runTui export missing: ${Object.keys(module).join(", ")}`);
+  }
+});
+
+// Modules dist/zcode.cjs loads through dynamic `import()` instead of bundling
+// them. Node resolves them by walking up from dist/ to this package's
+// node_modules, so each one has to be a declared dependency. A missing entry
+// still passes the checks above and only fails at runtime: @napi-rs/keyring
+// backs OS credential storage, and without it `zcode login` reports
+// "System credential storage is unavailable".
+const externalRuntimeDeps = ["@napi-rs/keyring", "koffi", "playwright-core"];
+
+await check("external runtime deps import from dist/", async () => {
+  for (const spec of externalRuntimeDeps) {
+    // With --input-type=module -e, Node resolves bare specifiers relative to
+    // the cwd, so running from dist/ mirrors how dist/zcode.cjs resolves them.
+    const probe = spawnSync(
+      process.execPath,
+      ["--input-type=module", "-e", `await import(${JSON.stringify(spec)})`],
+      { cwd: distRoot, encoding: "utf8", timeout: 60_000 },
+    );
+    if (probe.status !== 0) {
+      const lines = (probe.stderr || probe.stdout).trim().split("\n");
+      // Node prints internal source frames before the exception line; keep
+      // the line that names the error (e.g. "Cannot find package 'x'").
+      const reason =
+        lines.find((line) => /^\s*\w*Error\b/.test(line) || /Cannot find/.test(line)) ??
+        lines.at(-1);
+      throw new Error(`${spec} does not resolve from dist/: ${reason.trim()}`);
+    }
   }
 });
 
